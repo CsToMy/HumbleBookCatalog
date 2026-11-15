@@ -1,13 +1,22 @@
 ﻿using HumbleBookCatalog.Models;
 using System;
+using System.Collections.Generic;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace HumbleBookCatalog.Metadata;
 
-internal sealed class OpenLibraryProvider : IBookMetaDataProvider
+internal sealed class OpenLibraryProvider(HttpClient client) : IBookMetaDataProvider
 {
-    public async Task<BookMetadata> GetBookMetadataAsync(string title, string publisher, CancellationToken cancellationToken)
+    private readonly HttpClient _client = client;
+
+    public async Task<BookMetadata> GetBookMetadataAsync(Book book, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
+    public async Task<IReadOnlyList<BookMetadata>> GetBooksMetadataInBatchAsync(IReadOnlyList<Book> books, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }
