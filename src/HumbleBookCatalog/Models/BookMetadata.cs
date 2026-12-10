@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace HumbleBookCatalog.Models;
@@ -14,8 +15,8 @@ internal sealed record class BookMetadata
     [JsonPropertyName("isbn13")]
     public string? ISBN13 { get; init; }
 
-    [JsonPropertyName("publishedYear")]
-    public int? PublishedYear { get; init; }
+    [JsonPropertyName("publishedDate")]
+    public string? PublishedDate { get; init; }
 
     [JsonPropertyName("description")]
     public string? Description { get; init; }
@@ -25,4 +26,10 @@ internal sealed record class BookMetadata
 
     [JsonPropertyName("title")]
     public required string Title { get; init; }
+
+    [JsonPropertyName("language")]
+    public required string Language { get; init; }
+
+    [JsonPropertyName("bookId")]
+    public required Guid BookId { get; init; }
 }

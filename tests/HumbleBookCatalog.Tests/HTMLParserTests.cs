@@ -1,5 +1,7 @@
 ﻿using HumbleBookCatalog.Import;
+using HumbleBookCatalog.Models;
 using HumbleBookCatalog.Tests.TestUtils;
+using System;
 using System.Linq;
 
 namespace HumbleBookCatalog.Tests;
@@ -198,6 +200,8 @@ internal sealed class HTMLParserTests
         Assert.That(result, Has.Count.EqualTo(3));
         Assert.That(result.Select(x => x.Title),
             Is.EqualTo(new[] { "Clean Architecture", "Python Cookbook", "Domain-Driven Design" }));
+        Assert.That(result[0].BookId, Is.Not.EqualTo(result[1].BookId));
+        Assert.That(result[0].BookId, Is.Not.EqualTo(result[2].BookId));
     }
 
     [Test]
@@ -261,5 +265,25 @@ internal sealed class HTMLParserTests
     {
         var result = HTMLParser.Parse(input);
         Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public void BookCreatedWithUniqueId()
+    {
+        var book1 = new Book
+        {
+            BookId = Guid.NewGuid(),
+            Title = "Book A"
+        };
+
+        var book2 = new Book
+        {
+            BookId = Guid.NewGuid(),
+            Title = "Book A"
+        };
+
+        Assert.That(book1.BookId, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(book1.BookId, Is.Not.EqualTo(book2.BookId));
+        Assert.That(book1.Title, Is.EqualTo(book2.Title));
     }
 }

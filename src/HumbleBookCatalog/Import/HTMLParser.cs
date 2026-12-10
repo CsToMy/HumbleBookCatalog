@@ -44,6 +44,7 @@ internal static class HTMLParser
 
             books.Add(new Book
             {
+                BookId = Guid.NewGuid(),
                 Title = title,
                 Publisher = publisher
             });
