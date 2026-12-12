@@ -16,7 +16,7 @@ internal interface IBookMetaDataProvider
     /// <param name="book">Requested book</param>
     /// <param name="cancellationToken"/>
     /// <returns><see cref="BookMetadata"/> containing information regarding the given book.</returns>
-    Task<BookMetadata> GetBookMetadataAsync(Book book, CancellationToken cancellationToken);
+    Task<BookMetadata?> GetBookMetadataAsync(Book book, CancellationToken cancellationToken);
 
     /// <summary>
     /// Fetches information for multiple books.
