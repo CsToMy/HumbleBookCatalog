@@ -31,11 +31,67 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
 
         Uri uri = CreateURI(book, _apiKey);
 
-        using var response = await _client.GetAsync(uri, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        for (int attempt = 0; ; ++attempt)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
 
-        return ExtractMetadata(responseBody, book.BookId);
+            HttpResponseMessage response;
+
+            try
+            {
+                response = await _client.GetAsync(uri, cancellationToken);
+            }
+            catch (HttpRequestException) when (attempt < MAX_RETRIES)
+            {
+                await Task.Delay(GetRetryDelay(attempt), cancellationToken);
+                continue;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < MAX_RETRIES)
+            {
+                // HttpClient timeout. Explicit cancellation is not retried.
+                await Task.Delay(GetRetryDelay(attempt), cancellationToken);
+                continue;
+            }
+
+            TimeSpan? retryAfter = null;
+            bool shouldRetry = false;
+
+            using (response)
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    if (!IsRetryableStatusCode(response.StatusCode))
+                    {
+                        response.EnsureSuccessStatusCode();
+                    }
+
+                    if (attempt < MAX_RETRIES)
+                    {
+                        retryAfter = GetRetryAfter(response);
+                        shouldRetry = true;
+                    }
+                    else
+                    {
+                        response.EnsureSuccessStatusCode();
+                    }
+                }
+                else
+                {
+                    var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return ExtractMetadata(responseBody, book.BookId);
+                }
+            }
+
+            if (shouldRetry)
+            {
+                var exponentialDelay = GetRetryDelay(attempt);
+                var actualDelay = retryAfter.HasValue && retryAfter.Value > exponentialDelay
+                    ? retryAfter.Value
+                    : exponentialDelay;
+
+                await Task.Delay(actualDelay, cancellationToken);
+            }
+        }
     }
 
     public async Task<IReadOnlyList<BookMetadata>> GetBooksMetadataInBatchAsync(IReadOnlyList<Book> books, CancellationToken cancellationToken)
