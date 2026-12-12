@@ -14,10 +14,11 @@ using System.Threading.Tasks;
 
 namespace HumbleBookCatalog.Metadata;
 
-internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : IBookMetaDataProvider
+internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, TimeProvider? timeProvider = null) : IBookMetaDataProvider
 {
     private readonly HttpClient _client = client;
     private readonly string _apiKey = apiKey;
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private static readonly TimeSpan _initialRetryDelay = TimeSpan.FromSeconds(1);
 
     public const string BATCH_BOUNDARY = "HUMBLE_BOOK";
@@ -43,13 +44,13 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
             }
             catch (HttpRequestException) when (attempt < MAX_RETRIES)
             {
-                await Task.Delay(GetRetryDelay(attempt), cancellationToken);
+                await Task.Delay(GetRetryDelay(attempt), _timeProvider, cancellationToken);
                 continue;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < MAX_RETRIES)
             {
                 // HttpClient timeout. Explicit cancellation is not retried.
-                await Task.Delay(GetRetryDelay(attempt), cancellationToken);
+                await Task.Delay(GetRetryDelay(attempt), _timeProvider, cancellationToken);
                 continue;
             }
 
@@ -58,6 +59,11 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
 
             using (response)
             {
+                if (response.StatusCode == HttpStatusCode.NoContent)
+                {
+                    return null;
+                }
+
                 if (!response.IsSuccessStatusCode)
                 {
                     if (!IsRetryableStatusCode(response.StatusCode))
@@ -89,7 +95,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
                     ? retryAfter.Value
                     : exponentialDelay;
 
-                await Task.Delay(actualDelay, cancellationToken);
+                await Task.Delay(actualDelay, _timeProvider, cancellationToken);
             }
         }
     }
@@ -120,7 +126,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
                     ? nextRetryDelay.Value
                     : exponentialDelay;
 
-                await Task.Delay(actualDelay, cancellationToken);
+                await Task.Delay(actualDelay, _timeProvider, cancellationToken);
                 nextRetryDelay = null;
             }
 
