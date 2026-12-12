@@ -1,3 +1,5 @@
+using System;
+using System.Net.Http;
 using HumbleBookCatalog.Metadata;
 using Microsoft.Extensions.Time.Testing;
 using RichardSzalay.MockHttp;
@@ -16,8 +18,7 @@ internal sealed class GoogleBooksApiTestContext : IDisposable
     public FakeTimeProvider TimeProvider { get; }
     public GoogleBookApiProvider Provider { get; }
 
-    public GoogleBooksApiTestContext(
-        DateTimeOffset? startTime = null)
+    public GoogleBooksApiTestContext(DateTimeOffset? startTime = null)
     {
         TimeProvider = new FakeTimeProvider(
             startTime ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
