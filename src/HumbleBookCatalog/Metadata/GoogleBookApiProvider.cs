@@ -478,7 +478,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, Ti
     /// The response contains malformed or incomplete MIME parts, invalid Content-ID headers,
     /// invalid HTTP status lines, or no valid response parts.
     /// </exception>
-    private static IReadOnlyList<BatchResponsePart> ParseBatchResponse(string responseBody, string boundary)
+    private IReadOnlyList<BatchResponsePart> ParseBatchResponse(string responseBody, string boundary)
     {
         var delimiter = $"--{boundary}";
 
@@ -678,7 +678,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, Ti
     /// The requested delay, or <see langword="null"/> if the header is missing or invalid.
     /// Past dates and non-positive delays are treated as zero.
     /// </returns>
-    private static TimeSpan? GetRetryAfter(HttpResponseMessage response)
+    private TimeSpan? GetRetryAfter(HttpResponseMessage response)
     {
         var retryAfter = response.Headers.RetryAfter;
 
@@ -696,7 +696,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, Ti
 
         if (retryAfter.Date.HasValue)
         {
-            var delay = retryAfter.Date.Value - DateTimeOffset.UtcNow;
+            var delay = retryAfter.Date.Value - _timeProvider.GetUtcNow();
 
             return delay > TimeSpan.Zero
                 ? delay
@@ -714,7 +714,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, Ti
     /// The calculated retry delay, or <see langword="null"/> if the value is missing or invalid.
     /// Past dates and negative values are treated as zero.
     /// </returns>
-    private static TimeSpan? ParseRetryAfter(string? value)
+    private TimeSpan? ParseRetryAfter(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -734,7 +734,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, Ti
             System.Globalization.DateTimeStyles.AssumeUniversal,
             out var date))
         {
-            var delay = date - DateTimeOffset.UtcNow;
+            var delay = date - _timeProvider.GetUtcNow();
 
             return delay > TimeSpan.Zero
                 ? delay
