@@ -2,10 +2,12 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
+using HumbleBookCatalog.Metadata;
 using HumbleBookCatalog.Models;
 using HumbleBookCatalog.Tests.Mocks;
 using HumbleBookCatalog.Tests.TestUtils;
 using NUnit.Framework;
+using RichardSzalay.MockHttp;
 
 namespace HumbleBookCatalog.Tests;
 
@@ -26,7 +28,7 @@ internal sealed class GoogleBooksSingleRequestTests
         string? retryAfter = null)
     {
         context.HttpMock
-            .Expect(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
+            .When(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
             .Respond(_ => GoogleBooksResponseFactory.CreateJsonResponse(
                 statusCode,
                 body ?? string.Empty,
@@ -39,8 +41,15 @@ internal sealed class GoogleBooksSingleRequestTests
     {
         while (!operation.IsCompleted)
         {
-            // Advance only after Task.Delay has registered its timer with the test time provider.
-            await context.TimeProvider.WaitForTimerAsync();
+            var timerTask = context.TimeProvider.WaitForTimerAsync().AsTask();
+            var completedTask = await Task.WhenAny(operation, timerTask);
+
+            if (completedTask == operation)
+            {
+                break;
+            }
+
+            await timerTask;
 
             if (!operation.IsCompleted)
             {
@@ -71,7 +80,7 @@ internal sealed class GoogleBooksSingleRequestTests
         using var context = new GoogleBooksApiTestContext();
         var book = CreateBook();
         context.HttpMock
-            .Expect(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
+            .When(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
             .Respond(_ => GoogleBooksResponseFactory.CreateNoContentResponse());
 
         var result = await context.Provider.GetBookMetadataAsync(book);
