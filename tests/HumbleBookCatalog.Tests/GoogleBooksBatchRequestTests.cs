@@ -361,4 +361,21 @@ internal sealed class GoogleBooksBatchRequestTests
             Is.EquivalentTo(new[] { successfulBook.BookId, retryBook.BookId }));
         context.HttpMock.VerifyNoOutstandingExpectation();
     }
+
+    [Test]
+    public void GetBooksMetadataInBatchAsyncDoesNotRetryNonRetryableOuterHttpError()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Invalid request book");
+
+        ExpectBatchHttpError(context, HttpStatusCode.BadRequest);
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
+            default);
+
+        Assert.ThrowsAsync<HttpRequestException>(async () => await operation);
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
 }
