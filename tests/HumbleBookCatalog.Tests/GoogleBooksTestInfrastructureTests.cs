@@ -45,7 +45,8 @@ internal sealed class GoogleBooksTestInfrastructureTests
         using var response = GoogleBooksResponseFactory.CreateNoContentResponse();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That(response.Content, Is.Null);
+        Assert.That(response.Content, Is.Not.Null);
+        Assert.That(response.Content.Headers.ContentLength, Is.EqualTo(0));
     }
 
     [Test]
