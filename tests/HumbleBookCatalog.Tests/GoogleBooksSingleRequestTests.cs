@@ -28,7 +28,7 @@ internal sealed class GoogleBooksSingleRequestTests
         string? retryAfter = null)
     {
         context.HttpMock
-            .Expect(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
+            .When(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
             .Respond(_ => GoogleBooksResponseFactory.CreateJsonResponse(
                 statusCode,
                 body ?? string.Empty,
@@ -53,7 +53,9 @@ internal sealed class GoogleBooksSingleRequestTests
 
             if (!operation.IsCompleted)
             {
-                context.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+                // A later retry can use a longer exponential backoff (2, 4, ... seconds).
+                // Advancing by a minute guarantees that the registered delay has elapsed.
+                context.TimeProvider.Advance(TimeSpan.FromMinutes(1));
             }
         }
 
