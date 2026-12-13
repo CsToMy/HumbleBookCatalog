@@ -60,6 +60,26 @@ internal sealed class GoogleBooksBatchRequestTests
             .Respond(_ => GoogleBooksResponseFactory.CreateBatchResponse(body, Boundary));
     }
 
+    private static void ExpectBatchHttpError(
+        GoogleBooksApiTestContext context,
+        HttpStatusCode statusCode,
+        string? retryAfter = null)
+    {
+        context.HttpMock
+            .Expect(HttpMethod.Post, "*/batch")
+            .Respond(_ =>
+            {
+                var response = new HttpResponseMessage(statusCode);
+
+                if (retryAfter is not null)
+                {
+                    response.Headers.TryAddWithoutValidation("Retry-After", retryAfter);
+                }
+
+                return response;
+            });
+    }
+
     private static async Task<IReadOnlyList<BookMetadata>> CompleteWithFakeTimeAsync(
         GoogleBooksApiTestContext context,
         Task<IReadOnlyList<BookMetadata>> operation)
@@ -193,6 +213,29 @@ internal sealed class GoogleBooksBatchRequestTests
         var result = await CompleteWithFakeTimeAsync(context, operation);
 
         Assert.That(result, Is.Empty);
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
+    public async Task GetBooksMetadataInBatchAsyncRetriesOuterServiceUnavailableResponse()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Temporarily unavailable book");
+
+        ExpectBatchHttpError(context, HttpStatusCode.ServiceUnavailable);
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(
+                CreateBatchPart(book, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson)));
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
+            default);
+
+        var result = await CompleteWithFakeTimeAsync(context, operation);
+
+        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.That(result[0].BookId, Is.EqualTo(book.BookId));
         context.HttpMock.VerifyNoOutstandingExpectation();
     }
 
