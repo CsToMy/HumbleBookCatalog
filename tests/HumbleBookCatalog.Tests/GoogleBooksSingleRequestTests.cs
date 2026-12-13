@@ -37,11 +37,16 @@ internal sealed class GoogleBooksSingleRequestTests
         GoogleBooksApiTestContext context,
         Task<BookMetadata?> operation)
     {
-        // Retry delays use FakeTimeProvider, so advance its clock instead of waiting in real time.
-        for (var i = 0; i < 20 && !operation.IsCompleted; i++)
+        // Let the HTTP continuation run and register its next fake-time delay before advancing the clock.
+        // Task.Yield alone is insufficient: it does not guarantee that the continuation has reached Task.Delay.
+        for (var i = 0; i < 100 && !operation.IsCompleted; i++)
         {
-            context.TimeProvider.Advance(TimeSpan.FromSeconds(1));
-            await Task.Yield();
+            await Task.Delay(TimeSpan.FromMilliseconds(10));
+
+            if (!operation.IsCompleted)
+            {
+                context.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+            }
         }
 
         Assert.That(operation.IsCompleted, Is.True, "The operation did not complete after advancing fake time.");
@@ -150,11 +155,9 @@ internal sealed class GoogleBooksSingleRequestTests
         var operation = context.Provider.GetBookMetadataAsync(book);
 
         // Advance less than Retry-After: the retry must not have happened yet.
-        for (var i = 0; i < 3; i++)
-        {
-            context.TimeProvider.Advance(TimeSpan.FromSeconds(1));
-            await Task.Yield();
-        }
+        // Allow the first response to be processed and its Retry-After timer to be registered.
+        await Task.Delay(TimeSpan.FromMilliseconds(50));
+        context.TimeProvider.Advance(TimeSpan.FromSeconds(3));
 
         Assert.That(operation.IsCompleted, Is.False);
         await CompleteWithFakeTimeAsync(context, operation);
