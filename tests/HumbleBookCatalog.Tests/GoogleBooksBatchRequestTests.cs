@@ -172,6 +172,31 @@ internal sealed class GoogleBooksBatchRequestTests
     }
 
     [Test]
+    public async Task GetBooksMetadataInBatchAsyncStopsAfterMaximumRetryAttempts()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Unavailable book");
+
+        var failedResponse = CreateBatchBody(
+            CreateBatchPart(book, HttpStatusCode.InternalServerError));
+
+        // One initial request plus three retries.
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            ExpectBatchResponse(context, failedResponse);
+        }
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
+            default);
+
+        var result = await CompleteWithFakeTimeAsync(context, operation);
+
+        Assert.That(result, Is.Empty);
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
     public async Task GetBooksMetadataInBatchAsyncRetriesOnlyFailedParts()
     {
         using var context = new GoogleBooksApiTestContext();
