@@ -573,14 +573,26 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, Ti
                 bodySeparatorLength = 2;
             }
 
+            string nestedHeaders;
+            string body;
+
             if (bodySeparator < 0)
             {
-                throw new InvalidDataException("Invalid Google Books batch response: missing HTTP header separator.");
+                if (statusCode is >= 200 and < 300)
+                {
+                    throw new InvalidDataException("Invalid Google Books batch response: missing HTTP header separator.");
+                }
+
+                nestedHeaders = nestedResponse.Trim();
+                body = string.Empty;
+            }
+            else
+            {
+                nestedHeaders = nestedResponse[..bodySeparator];
+                body = nestedResponse[
+                    (bodySeparator + bodySeparatorLength)..].Trim();
             }
 
-            string nestedHeaders = nestedResponse[..bodySeparator];
-            string body = nestedResponse[
-                (bodySeparator + bodySeparatorLength)..].Trim();
             string? retryAfterValue = nestedHeaders
                 .Split('\n')
                 .Select(line => line.Trim())

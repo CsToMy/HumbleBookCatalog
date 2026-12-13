@@ -23,6 +23,7 @@ internal sealed class GoogleBooksApiTestContext : IDisposable
             startTime ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
         HttpClient = HttpMock.ToHttpClient();
+        HttpClient.BaseAddress = new Uri("https://books.googleapis.com");
         Provider = new GoogleBookApiProvider(HttpClient, ApiKey, TimeProvider);
     }
 

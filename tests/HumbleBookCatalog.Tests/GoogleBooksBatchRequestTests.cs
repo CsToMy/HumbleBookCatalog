@@ -39,11 +39,9 @@ internal sealed class GoogleBooksBatchRequestTests
         return
             $"--{Boundary}\r\n" +
             "Content-Type: application/http\r\n" +
-            $"Content-ID: <HumbleBook_{book.BookId:N}>\r\n" +
-            "\r\n" +
+            $"Content-ID: <HumbleBook_{book.BookId:N}>\r\n\r\n" +
             $"HTTP/1.1 {(int)statusCode} {reasonPhrase}\r\n" +
-            "Content-Type: application/json; charset=UTF-8\r\n" +
-            "\r\n" +
+            "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
             (body ?? string.Empty) + "\r\n";
     }
 
