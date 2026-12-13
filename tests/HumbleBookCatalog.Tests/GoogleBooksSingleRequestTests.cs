@@ -37,11 +37,10 @@ internal sealed class GoogleBooksSingleRequestTests
         GoogleBooksApiTestContext context,
         Task<BookMetadata?> operation)
     {
-        // Let the HTTP continuation run and register its next fake-time delay before advancing the clock.
-        // Task.Yield alone is insufficient: it does not guarantee that the continuation has reached Task.Delay.
-        for (var i = 0; i < 100 && !operation.IsCompleted; i++)
+        while (!operation.IsCompleted)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(10));
+            // Advance only after Task.Delay has registered its timer with the test time provider.
+            await context.TimeProvider.WaitForTimerAsync();
 
             if (!operation.IsCompleted)
             {
@@ -49,7 +48,6 @@ internal sealed class GoogleBooksSingleRequestTests
             }
         }
 
-        Assert.That(operation.IsCompleted, Is.True, "The operation did not complete after advancing fake time.");
         await operation;
     }
 
@@ -154,13 +152,14 @@ internal sealed class GoogleBooksSingleRequestTests
 
         var operation = context.Provider.GetBookMetadataAsync(book);
 
-        // Advance less than Retry-After: the retry must not have happened yet.
-        // Allow the first response to be processed and its Retry-After timer to be registered.
-        await Task.Delay(TimeSpan.FromMilliseconds(50));
+        // Wait until the Retry-After timer is registered before advancing the fake clock.
+        await context.TimeProvider.WaitForTimerAsync();
         context.TimeProvider.Advance(TimeSpan.FromSeconds(3));
 
         Assert.That(operation.IsCompleted, Is.False);
-        await CompleteWithFakeTimeAsync(context, operation);
+
+        context.TimeProvider.Advance(TimeSpan.FromSeconds(2));
+        await operation;
 
         Assert.That(operation.Result, Is.Not.Null);
         context.HttpMock.VerifyNoOutstandingExpectation();
