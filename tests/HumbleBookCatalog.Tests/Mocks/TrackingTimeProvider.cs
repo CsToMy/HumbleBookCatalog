@@ -39,7 +39,7 @@ internal sealed class TrackingTimeProvider : TimeProvider
     }
 
     /// <summary>
-    /// Waits until a delay has registered its timer with this provider.
+    /// Waits until a delay has registered its timer with the test time provider.
     /// </summary>
     public ValueTask<bool> WaitForTimerAsync() => _timerCreations.Reader.ReadAsync();
 

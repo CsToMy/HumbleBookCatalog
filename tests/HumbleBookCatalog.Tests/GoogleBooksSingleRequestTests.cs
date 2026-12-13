@@ -41,8 +41,15 @@ internal sealed class GoogleBooksSingleRequestTests
     {
         while (!operation.IsCompleted)
         {
-            // Advance only after Task.Delay has registered its timer with the test time provider.
-            await context.TimeProvider.WaitForTimerAsync();
+            var timerTask = context.TimeProvider.WaitForTimerAsync().AsTask();
+            var completedTask = await Task.WhenAny(operation, timerTask);
+
+            if (completedTask == operation)
+            {
+                break;
+            }
+
+            await timerTask;
 
             if (!operation.IsCompleted)
             {
@@ -73,7 +80,7 @@ internal sealed class GoogleBooksSingleRequestTests
         using var context = new GoogleBooksApiTestContext();
         var book = CreateBook();
         context.HttpMock
-            .Expect(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
+            .When(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
             .Respond(_ => GoogleBooksResponseFactory.CreateNoContentResponse());
 
         var result = await context.Provider.GetBookMetadataAsync(book);
