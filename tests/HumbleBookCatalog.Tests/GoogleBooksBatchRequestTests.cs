@@ -4,6 +4,7 @@ using HumbleBookCatalog.Tests.TestUtils;
 using RichardSzalay.MockHttp;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -443,6 +444,30 @@ internal sealed class GoogleBooksBatchRequestTests
 
         var operation = context.Provider.GetBooksMetadataInBatchAsync(
             new[] { requestedBook },
+            default);
+
+        Assert.ThrowsAsync<InvalidDataException>(async () => await operation);
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
+
+    [Test]
+    public void GetBooksMetadataInBatchAsyncThrowsForDuplicateBookId()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Duplicate book");
+
+        var duplicatePart = CreateBatchPart(
+            book,
+            HttpStatusCode.OK,
+            GoogleBooksTestData.SingleBookJson);
+
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(duplicatePart, duplicatePart));
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
             default);
 
         Assert.ThrowsAsync<InvalidDataException>(async () => await operation);
