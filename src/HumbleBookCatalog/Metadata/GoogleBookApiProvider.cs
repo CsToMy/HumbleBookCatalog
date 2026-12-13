@@ -14,10 +14,11 @@ using System.Threading.Tasks;
 
 namespace HumbleBookCatalog.Metadata;
 
-internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : IBookMetaDataProvider
+internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, TimeProvider? timeProvider = null) : IBookMetaDataProvider
 {
     private readonly HttpClient _client = client;
     private readonly string _apiKey = apiKey;
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private static readonly TimeSpan _initialRetryDelay = TimeSpan.FromSeconds(1);
 
     public const string BATCH_BOUNDARY = "HUMBLE_BOOK";
@@ -43,13 +44,13 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
             }
             catch (HttpRequestException) when (attempt < MAX_RETRIES)
             {
-                await Task.Delay(GetRetryDelay(attempt), cancellationToken);
+                await Task.Delay(GetRetryDelay(attempt), _timeProvider, cancellationToken);
                 continue;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < MAX_RETRIES)
             {
                 // HttpClient timeout. Explicit cancellation is not retried.
-                await Task.Delay(GetRetryDelay(attempt), cancellationToken);
+                await Task.Delay(GetRetryDelay(attempt), _timeProvider, cancellationToken);
                 continue;
             }
 
@@ -58,6 +59,11 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
 
             using (response)
             {
+                if (response.StatusCode == HttpStatusCode.NoContent)
+                {
+                    return null;
+                }
+
                 if (!response.IsSuccessStatusCode)
                 {
                     if (!IsRetryableStatusCode(response.StatusCode))
@@ -89,7 +95,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
                     ? retryAfter.Value
                     : exponentialDelay;
 
-                await Task.Delay(actualDelay, cancellationToken);
+                await Task.Delay(actualDelay, _timeProvider, cancellationToken);
             }
         }
     }
@@ -120,7 +126,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
                     ? nextRetryDelay.Value
                     : exponentialDelay;
 
-                await Task.Delay(actualDelay, cancellationToken);
+                await Task.Delay(actualDelay, _timeProvider, cancellationToken);
                 nextRetryDelay = null;
             }
 
@@ -472,7 +478,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
     /// The response contains malformed or incomplete MIME parts, invalid Content-ID headers,
     /// invalid HTTP status lines, or no valid response parts.
     /// </exception>
-    private static IReadOnlyList<BatchResponsePart> ParseBatchResponse(string responseBody, string boundary)
+    private IReadOnlyList<BatchResponsePart> ParseBatchResponse(string responseBody, string boundary)
     {
         var delimiter = $"--{boundary}";
 
@@ -567,14 +573,26 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
                 bodySeparatorLength = 2;
             }
 
+            string nestedHeaders;
+            string body;
+
             if (bodySeparator < 0)
             {
-                throw new InvalidDataException("Invalid Google Books batch response: missing HTTP header separator.");
+                if (statusCode is >= 200 and < 300)
+                {
+                    throw new InvalidDataException("Invalid Google Books batch response: missing HTTP header separator.");
+                }
+
+                nestedHeaders = nestedResponse.Trim();
+                body = string.Empty;
+            }
+            else
+            {
+                nestedHeaders = nestedResponse[..bodySeparator];
+                body = nestedResponse[
+                    (bodySeparator + bodySeparatorLength)..].Trim();
             }
 
-            string nestedHeaders = nestedResponse[..bodySeparator];
-            string body = nestedResponse[
-                (bodySeparator + bodySeparatorLength)..].Trim();
             string? retryAfterValue = nestedHeaders
                 .Split('\n')
                 .Select(line => line.Trim())
@@ -672,7 +690,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
     /// The requested delay, or <see langword="null"/> if the header is missing or invalid.
     /// Past dates and non-positive delays are treated as zero.
     /// </returns>
-    private static TimeSpan? GetRetryAfter(HttpResponseMessage response)
+    private TimeSpan? GetRetryAfter(HttpResponseMessage response)
     {
         var retryAfter = response.Headers.RetryAfter;
 
@@ -690,7 +708,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
 
         if (retryAfter.Date.HasValue)
         {
-            var delay = retryAfter.Date.Value - DateTimeOffset.UtcNow;
+            var delay = retryAfter.Date.Value - _timeProvider.GetUtcNow();
 
             return delay > TimeSpan.Zero
                 ? delay
@@ -708,7 +726,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
     /// The calculated retry delay, or <see langword="null"/> if the value is missing or invalid.
     /// Past dates and negative values are treated as zero.
     /// </returns>
-    private static TimeSpan? ParseRetryAfter(string? value)
+    private TimeSpan? ParseRetryAfter(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -728,7 +746,7 @@ internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey) : 
             System.Globalization.DateTimeStyles.AssumeUniversal,
             out var date))
         {
-            var delay = date - DateTimeOffset.UtcNow;
+            var delay = date - _timeProvider.GetUtcNow();
 
             return delay > TimeSpan.Zero
                 ? delay
