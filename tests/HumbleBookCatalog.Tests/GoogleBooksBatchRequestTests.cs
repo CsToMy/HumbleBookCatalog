@@ -378,4 +378,24 @@ internal sealed class GoogleBooksBatchRequestTests
         context.HttpMock.VerifyNoOutstandingExpectation();
     }
 
+
+    [Test]
+    public async Task GetBooksMetadataInBatchAsyncDoesNotRetryNonRetryablePartError()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Invalid request book");
+
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(
+                CreateBatchPart(book, HttpStatusCode.BadRequest)));
+
+        var result = await context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
+            default);
+
+        Assert.That(result, Is.Empty);
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
 }
