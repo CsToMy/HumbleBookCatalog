@@ -1,13 +1,13 @@
+using HumbleBookCatalog.Models;
+using HumbleBookCatalog.Tests.Mocks;
+using HumbleBookCatalog.Tests.TestUtils;
+using RichardSzalay.MockHttp;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
-using HumbleBookCatalog.Models;
-using HumbleBookCatalog.Tests.Mocks;
-using HumbleBookCatalog.Tests.TestUtils;
-using NUnit.Framework;
 
 namespace HumbleBookCatalog.Tests;
 
