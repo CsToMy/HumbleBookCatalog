@@ -1,7 +1,6 @@
 using System;
 using System.Net.Http;
 using HumbleBookCatalog.Metadata;
-using Microsoft.Extensions.Time.Testing;
 using RichardSzalay.MockHttp;
 
 namespace HumbleBookCatalog.Tests.Mocks;
@@ -15,12 +14,12 @@ internal sealed class GoogleBooksApiTestContext : IDisposable
 
     public MockHttpMessageHandler HttpMock { get; } = new();
     public HttpClient HttpClient { get; }
-    public FakeTimeProvider TimeProvider { get; }
+    public TrackingTimeProvider TimeProvider { get; }
     public GoogleBookApiProvider Provider { get; }
 
     public GoogleBooksApiTestContext(DateTimeOffset? startTime = null)
     {
-        TimeProvider = new FakeTimeProvider(
+        TimeProvider = new TrackingTimeProvider(
             startTime ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
         HttpClient = HttpMock.ToHttpClient();
