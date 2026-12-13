@@ -428,4 +428,25 @@ internal sealed class GoogleBooksBatchRequestTests
         context.HttpMock.VerifyNoOutstandingExpectation();
     }
 
+
+    [Test]
+    public void GetBooksMetadataInBatchAsyncThrowsForUnexpectedBookId()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var requestedBook = CreateBook("Requested book");
+        var unexpectedBook = CreateBook("Unexpected book");
+
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(
+                CreateBatchPart(unexpectedBook, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson)));
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { requestedBook },
+            default);
+
+        Assert.ThrowsAsync<InvalidDataException>(async () => await operation);
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
 }
