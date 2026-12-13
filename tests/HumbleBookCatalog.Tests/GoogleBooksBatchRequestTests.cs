@@ -240,6 +240,39 @@ internal sealed class GoogleBooksBatchRequestTests
     }
 
     [Test]
+    public async Task GetBooksMetadataInBatchAsyncHonorsOuterRetryAfterWhenItExceedsBackoff()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Temporarily unavailable book");
+
+        ExpectBatchHttpError(
+            context,
+            HttpStatusCode.ServiceUnavailable,
+            retryAfter: "5");
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(
+                CreateBatchPart(book, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson)));
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
+            default);
+
+        // Wait until the Retry-After timer is registered before advancing the fake clock.
+        await context.TimeProvider.WaitForTimerAsync();
+        context.TimeProvider.Advance(TimeSpan.FromSeconds(3));
+
+        Assert.That(operation.IsCompleted, Is.False);
+
+        context.TimeProvider.Advance(TimeSpan.FromSeconds(2));
+        var result = await operation;
+
+        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.That(result[0].BookId, Is.EqualTo(book.BookId));
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
     public async Task GetBooksMetadataInBatchAsyncRetriesOnlyFailedParts()
     {
         using var context = new GoogleBooksApiTestContext();
