@@ -398,4 +398,34 @@ internal sealed class GoogleBooksBatchRequestTests
         context.HttpMock.VerifyNoOutstandingExpectation();
     }
 
+
+    [Test]
+    public async Task GetBooksMetadataInBatchAsyncRetriesBooksMissingFromBatchResponse()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var returnedBook = CreateBook("Returned book");
+        var missingBook = CreateBook("Missing book");
+
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(
+                CreateBatchPart(returnedBook, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson)));
+
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(
+                CreateBatchPart(missingBook, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson)));
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { returnedBook, missingBook },
+            default);
+
+        var result = await CompleteWithFakeTimeAsync(context, operation);
+
+        Assert.That(result, Has.Count.EqualTo(2));
+        Assert.That(result.Select(metadata => metadata.BookId),
+            Is.EquivalentTo(new[] { returnedBook.BookId, missingBook.BookId }));
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
 }
