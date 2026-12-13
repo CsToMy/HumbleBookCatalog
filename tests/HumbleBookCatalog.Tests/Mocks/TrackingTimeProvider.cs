@@ -41,7 +41,7 @@ internal sealed class TrackingTimeProvider : TimeProvider
     /// <summary>
     /// Waits until a delay has registered its timer with this provider.
     /// </summary>
-    public ValueTask WaitForTimerAsync() => _timerCreations.Reader.ReadAsync();
+    public ValueTask<bool> WaitForTimerAsync() => _timerCreations.Reader.ReadAsync();
 
     /// <summary>
     /// Advances the underlying fake clock.

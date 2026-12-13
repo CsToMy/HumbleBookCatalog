@@ -2,10 +2,12 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
+using HumbleBookCatalog.Metadata;
 using HumbleBookCatalog.Models;
 using HumbleBookCatalog.Tests.Mocks;
 using HumbleBookCatalog.Tests.TestUtils;
 using NUnit.Framework;
+using RichardSzalay.MockHttp;
 
 namespace HumbleBookCatalog.Tests;
 
@@ -26,7 +28,7 @@ internal sealed class GoogleBooksSingleRequestTests
         string? retryAfter = null)
     {
         context.HttpMock
-            .Expect(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
+            .When(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
             .Respond(_ => GoogleBooksResponseFactory.CreateJsonResponse(
                 statusCode,
                 body ?? string.Empty,
