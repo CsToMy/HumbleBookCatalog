@@ -80,6 +80,13 @@ internal sealed class GoogleBooksBatchRequestTests
             });
     }
 
+    private static void ExpectBatchHttpException(GoogleBooksApiTestContext context)
+    {
+        context.HttpMock
+            .Expect(HttpMethod.Post, "*/batch")
+            .Respond(_ => throw new HttpRequestException("Simulated network failure."));
+    }
+
     private static async Task<IReadOnlyList<BookMetadata>> CompleteWithFakeTimeAsync(
         GoogleBooksApiTestContext context,
         Task<IReadOnlyList<BookMetadata>> operation)
@@ -223,6 +230,29 @@ internal sealed class GoogleBooksBatchRequestTests
         var book = CreateBook("Temporarily unavailable book");
 
         ExpectBatchHttpError(context, HttpStatusCode.ServiceUnavailable);
+        ExpectBatchResponse(
+            context,
+            CreateBatchBody(
+                CreateBatchPart(book, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson)));
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
+            default);
+
+        var result = await CompleteWithFakeTimeAsync(context, operation);
+
+        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.That(result[0].BookId, Is.EqualTo(book.BookId));
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
+    public async Task GetBooksMetadataInBatchAsyncRetriesHttpRequestException()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Temporarily unavailable book");
+
+        ExpectBatchHttpException(context);
         ExpectBatchResponse(
             context,
             CreateBatchBody(
