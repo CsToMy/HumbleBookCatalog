@@ -108,6 +108,35 @@ internal sealed class GoogleBooksBatchRequestTests
     }
 
     [Test]
+    public async Task GetBooksMetadataInBatchAsyncRetriesTooManyRequestsParts()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var successfulBook = CreateBook("Successful book");
+        var retryBook = CreateBook("Rate limited book");
+
+        var firstResponse = CreateBatchBody(
+            CreateBatchPart(successfulBook, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson),
+            CreateBatchPart(retryBook, HttpStatusCode.TooManyRequests));
+
+        var retryResponse = CreateBatchBody(
+            CreateBatchPart(retryBook, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson));
+
+        ExpectBatchResponse(context, firstResponse);
+        ExpectBatchResponse(context, retryResponse);
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { successfulBook, retryBook },
+            default);
+
+        var result = await CompleteWithFakeTimeAsync(context, operation);
+
+        Assert.That(result, Has.Count.EqualTo(2));
+        Assert.That(result.Select(metadata => metadata.BookId),
+            Is.EquivalentTo(new[] { successfulBook.BookId, retryBook.BookId }));
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
     public async Task GetBooksMetadataInBatchAsyncRetriesOnlyFailedParts()
     {
         using var context = new GoogleBooksApiTestContext();
