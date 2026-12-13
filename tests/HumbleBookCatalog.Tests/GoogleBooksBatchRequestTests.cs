@@ -87,14 +87,6 @@ internal sealed class GoogleBooksBatchRequestTests
             .Respond(_ => throw new HttpRequestException("Simulated network failure."));
     }
 
-    private static void ExpectBatchTimeout(GoogleBooksApiTestContext context)
-    {
-        context.HttpMock
-            .Expect(HttpMethod.Post, "*/batch")
-            .Respond(_ => Task.FromException<HttpResponseMessage>(
-                new TaskCanceledException("Simulated HTTP request timeout.")));
-    }
-
     private static async Task<IReadOnlyList<BookMetadata>> CompleteWithFakeTimeAsync(
         GoogleBooksApiTestContext context,
         Task<IReadOnlyList<BookMetadata>> operation)
@@ -119,6 +111,14 @@ internal sealed class GoogleBooksBatchRequestTests
         }
 
         return await operation;
+    }
+
+    private static void ExpectBatchTimeout(GoogleBooksApiTestContext context)
+    {
+        context.HttpMock
+            .Expect(HttpMethod.Post, "*/batch")
+            .Respond(_ => throw new TaskCanceledException(
+                "Simulated HTTP request timeout."));
     }
 
     [Test]
