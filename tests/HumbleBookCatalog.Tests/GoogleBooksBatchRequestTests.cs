@@ -26,7 +26,8 @@ internal sealed class GoogleBooksBatchRequestTests
     private static string CreateBatchPart(
         Book book,
         HttpStatusCode statusCode,
-        string? body = null)
+        string? body = null,
+        string? retryAfter = null)
     {
         var reasonPhrase = statusCode switch
         {
@@ -41,7 +42,9 @@ internal sealed class GoogleBooksBatchRequestTests
             "Content-Type: application/http\r\n" +
             $"Content-ID: <HumbleBook_{book.BookId:N}>\r\n\r\n" +
             $"HTTP/1.1 {(int)statusCode} {reasonPhrase}\r\n" +
-            "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+            "Content-Type: application/json; charset=UTF-8\r\n" +
+            (retryAfter is null ? string.Empty : $"Retry-After: {retryAfter}\r\n") +
+            "\r\n" +
             (body ?? string.Empty) + "\r\n";
     }
 
@@ -133,6 +136,38 @@ internal sealed class GoogleBooksBatchRequestTests
         Assert.That(result, Has.Count.EqualTo(2));
         Assert.That(result.Select(metadata => metadata.BookId),
             Is.EquivalentTo(new[] { successfulBook.BookId, retryBook.BookId }));
+        context.HttpMock.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
+    public async Task GetBooksMetadataInBatchAsyncHonorsRetryAfterWhenItExceedsBackoff()
+    {
+        using var context = new GoogleBooksApiTestContext();
+        var book = CreateBook("Rate limited book");
+
+        var firstResponse = CreateBatchBody(
+            CreateBatchPart(book, HttpStatusCode.TooManyRequests, retryAfter: "5"));
+        var retryResponse = CreateBatchBody(
+            CreateBatchPart(book, HttpStatusCode.OK, GoogleBooksTestData.SingleBookJson));
+
+        ExpectBatchResponse(context, firstResponse);
+        ExpectBatchResponse(context, retryResponse);
+
+        var operation = context.Provider.GetBooksMetadataInBatchAsync(
+            new[] { book },
+            default);
+
+        // Wait until the Retry-After timer is registered before advancing the fake clock.
+        await context.TimeProvider.WaitForTimerAsync();
+        context.TimeProvider.Advance(TimeSpan.FromSeconds(3));
+
+        Assert.That(operation.IsCompleted, Is.False);
+
+        context.TimeProvider.Advance(TimeSpan.FromSeconds(2));
+        var result = await operation;
+
+        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.That(result[0].BookId, Is.EqualTo(book.BookId));
         context.HttpMock.VerifyNoOutstandingExpectation();
     }
 
