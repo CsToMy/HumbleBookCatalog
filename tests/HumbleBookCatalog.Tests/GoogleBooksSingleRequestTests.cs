@@ -28,7 +28,7 @@ internal sealed class GoogleBooksSingleRequestTests
         string? retryAfter = null)
     {
         context.HttpMock
-            .When(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
+            .Expect(HttpMethod.Get, "https://books.googleapis.com/books/v1/volumes*")
             .Respond(_ => GoogleBooksResponseFactory.CreateJsonResponse(
                 statusCode,
                 body ?? string.Empty,
