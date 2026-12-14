@@ -229,7 +229,7 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
 
     private static TimeSpan GetRetryDelay(int retryAttempt)
     {
-        return TimeSpan.FromTicks(_initialRetryDelay.Ticks * (long)Math.Pow(2, retryAttempt));
+        return TimeSpan.FromTicks(_initialRetryDelay.Ticks * (1L << retryAttempt));
     }
 
     private TimeSpan? GetRetryAfter(HttpResponseMessage response)
