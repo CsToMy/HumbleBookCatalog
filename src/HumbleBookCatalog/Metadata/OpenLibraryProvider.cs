@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -11,11 +12,17 @@ using System.Threading.Tasks;
 
 namespace HumbleBookCatalog.Metadata;
 
-internal sealed partial class OpenLibraryProvider(HttpClient client) : IBookMetaDataProvider
+internal sealed partial class OpenLibraryProvider(HttpClient client,
+    TimeProvider? timeProvider = null) : IBookMetaDataProvider
 {
+    public const int MAX_RETRIES = 2;
+    
     private readonly HttpClient _client = client is not null
         ? client
         : throw new ArgumentNullException("Http Client cannot be null.");
+
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private static readonly TimeSpan _initialRetryDelay = TimeSpan.FromSeconds(5);
 
     [GeneratedRegex(@"^/books/OL[0-9]+M\z")]
     private static partial Regex EditionKeyRegex();
@@ -155,5 +162,65 @@ internal sealed partial class OpenLibraryProvider(HttpClient client) : IBookMeta
             Title = title,
             Description = string.Empty,
         };
+    }
+
+    private async Task<HttpResponseMessage> SendWithRetryAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        for (int attempt = 0; ; ++attempt)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            HttpResponseMessage response;
+
+            try
+            {
+                response = await _client.GetAsync(uri, cancellationToken);
+            }
+            catch (HttpRequestException) when (attempt < MAX_RETRIES)
+            {
+                await Task.Delay(GetRetryDelay(attempt), _timeProvider, cancellationToken);
+                continue;
+            }
+            catch (OperationCanceledException)
+                when (!cancellationToken.IsCancellationRequested && attempt < MAX_RETRIES)
+            {
+                await Task.Delay(GetRetryDelay(attempt), _timeProvider, cancellationToken);
+                continue;
+            }
+
+            if (!IsRetryableStatusCode(response.StatusCode) || attempt >= MAX_RETRIES)
+            {
+                return response;
+            }
+
+            var retryAfter = GetRetryAfter(response);
+            response.Dispose();
+
+            var exponentialDelay = GetRetryDelay(attempt);
+            var actualDelay = retryAfter.HasValue && retryAfter.Value > exponentialDelay
+                ? retryAfter.Value
+                : exponentialDelay;
+
+            await Task.Delay(actualDelay, _timeProvider, cancellationToken);
+        }
+    }
+
+    private static bool IsRetryableStatusCode(HttpStatusCode statusCode)
+    {
+        return statusCode switch
+        {
+            HttpStatusCode.RequestTimeout => true,
+            HttpStatusCode.TooManyRequests => true,
+            HttpStatusCode.InternalServerError => true,
+            HttpStatusCode.BadGateway => true,
+            HttpStatusCode.ServiceUnavailable => true,
+            HttpStatusCode.GatewayTimeout => true,
+            _ => false
+        };
+    }
+
+    private static TimeSpan GetRetryDelay(int retryAttempt)
+    {
+        return TimeSpan.FromTicks(_initialRetryDelay.Ticks * (long)Math.Pow(2, retryAttempt));
     }
 }
