@@ -16,7 +16,9 @@ namespace HumbleBookCatalog.Metadata;
 
 internal sealed class GoogleBookApiProvider(HttpClient client, string apiKey, TimeProvider? timeProvider = null) : IBookMetaDataProvider
 {
-    private readonly HttpClient _client = client;
+    private readonly HttpClient _client = client is not null
+        ? client
+        : throw new ArgumentNullException("Http Client cannot be null.");
     private readonly string _apiKey = apiKey;
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private static readonly TimeSpan _initialRetryDelay = TimeSpan.FromSeconds(1);

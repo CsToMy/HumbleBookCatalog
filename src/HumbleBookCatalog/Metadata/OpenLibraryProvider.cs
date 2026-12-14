@@ -20,17 +20,27 @@ internal sealed class OpenLibraryProvider(HttpClient client) : IBookMetaDataProv
         ArgumentNullException.ThrowIfNull(book, nameof(book));
 
         var searchUri = CreateSearchUri(book);
-        using var searchResponse = await _client.GetAsync(searchUri.PathAndQuery, cancellationToken);
-        searchResponse.EnsureSuccessStatusCode();        
+        using var searchResponse = await _client.GetAsync(searchUri, cancellationToken);
+        
+        // ToDo: apply retry logic here
+        searchResponse.EnsureSuccessStatusCode();
         string searchContent = await searchResponse.Content.ReadAsStringAsync(cancellationToken);
 
+        // if there is no edition match, then proper metadata cannot be created
         var editionUri = CreateEditionUri(searchContent);
-        using var editionResponse = await _client.GetAsync(editionUri.PathAndQuery, cancellationToken);
-        editionResponse.EnsureSuccessStatusCode();
-        string editionContent = await editionResponse.Content.ReadAsStringAsync(cancellationToken);
+        if (editionUri is null)
+        {
+            return null;
+        }
 
-        var metaData = ExtractMetaData(editionContent, searchContent, book.BookId);
+        using var editionResponse = await _client.GetAsync(editionUri, cancellationToken);
+
+        // ToDo: apply retry logic here
+        editionResponse.EnsureSuccessStatusCode();
         
+        string editionContent = await editionResponse.Content.ReadAsStringAsync(cancellationToken);
+        
+        var metaData = ExtractMetaData(editionContent, searchContent, book.BookId);
         return metaData;
     }
 
@@ -46,9 +56,7 @@ internal sealed class OpenLibraryProvider(HttpClient client) : IBookMetaDataProv
             "fields=key,title,author_name,first_publish_year,editions,editions.key,editions.title,editions.publisher,editions.isbn_10,editions.isbn_13,editions.publish_date,editions.number_of_pages,editions.language",
             "limit=5");
 
-        var uriBuilder = new UriBuilder(
-            "https",
-            "openlibrary.org")
+        var uriBuilder = new UriBuilder("https", "openlibrary.org")
         {
             Path="search.json",
             Query = query
@@ -61,8 +69,7 @@ internal sealed class OpenLibraryProvider(HttpClient client) : IBookMetaDataProv
     {
         using var document = JsonDocument.Parse(searchResponse);
 
-        var docs = document.RootElement.GetProperty("docs");
-        if (docs.GetArrayLength() == 0)
+        if (!document.RootElement.TryGetProperty("docs", out var docs) || docs.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
@@ -77,14 +84,13 @@ internal sealed class OpenLibraryProvider(HttpClient client) : IBookMetaDataProv
             return null;
         }
 
-        if (!docs[0].TryGetProperty("key", out var keyElement))
+        if (!docs[0].TryGetProperty("key", out var keyElement) || keyElement.ValueKind != JsonValueKind.String)
         {
             return null;
         }
 
         var key = keyElement.GetString();
-
-        if (key is null)
+        if (string.IsNullOrWhiteSpace(key))
         {
             return null;
         }
