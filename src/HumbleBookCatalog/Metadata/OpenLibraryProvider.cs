@@ -1,19 +1,24 @@
 ﻿using HumbleBookCatalog.Models;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace HumbleBookCatalog.Metadata;
 
-internal sealed class OpenLibraryProvider(HttpClient client) : IBookMetaDataProvider
+internal sealed partial class OpenLibraryProvider(HttpClient client) : IBookMetaDataProvider
 {
     private readonly HttpClient _client = client is not null
         ? client
         : throw new ArgumentNullException("Http Client cannot be null.");
+
+    [GeneratedRegex(@"^/books/OL[0-9]+M\z")]
+    private static partial Regex EditionKeyRegex();
 
     public async Task<BookMetadata?> GetBookMetadataAsync(Book book, CancellationToken cancellationToken = default)
     {
@@ -69,30 +74,39 @@ internal sealed class OpenLibraryProvider(HttpClient client) : IBookMetaDataProv
     {
         using var document = JsonDocument.Parse(searchResponse);
 
-        if (!document.RootElement.TryGetProperty("docs", out var docs) || docs.ValueKind != JsonValueKind.Array)
+        if (!document.RootElement.TryGetProperty("docs", out var docs)
+            || docs.ValueKind != JsonValueKind.Array
+            || docs.GetArrayLength() == 0)
         {
             return null;
         }
 
-        if (docs.GetArrayLength() == 0 || !docs[0].TryGetProperty("editions", out var editionsElement))
+        if (!docs[0].TryGetProperty("editions", out var editionsElement) || editionsElement.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
 
-        if (!editionsElement.TryGetProperty("docs", out docs) || docs.GetArrayLength() == 0)
+        if (!editionsElement.TryGetProperty("docs", out docs)
+            || docs.ValueKind != JsonValueKind.Array
+            || docs.GetArrayLength() == 0)
         {
             return null;
         }
 
         if (!docs[0].TryGetProperty("key", out var keyElement) || keyElement.ValueKind != JsonValueKind.String)
         {
-            return null;
+            throw new InvalidDataException("Cannot create edition URI, because edition key is missing from json.");
         }
 
         var key = keyElement.GetString();
         if (string.IsNullOrWhiteSpace(key))
         {
-            return null;
+            throw new InvalidDataException("Cannot create edition URI, because edition key cannot be parsed.");
+        }
+
+        if (!EditionKeyRegex().IsMatch(key))
+        {
+            throw new InvalidDataException("Cannot create edition URI, because edition key is malformed.");
         }
         
         return new Uri($"https://openlibrary.org{key}.json", UriKind.Absolute);
