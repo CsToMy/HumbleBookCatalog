@@ -32,10 +32,14 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
         ArgumentNullException.ThrowIfNull(book, nameof(book));
 
         var searchUri = CreateSearchUri(book);
-        using var searchResponse = await _client.GetAsync(searchUri, cancellationToken);
-        
-        // ToDo: apply retry logic here
+        using var searchResponse = await SendWithRetryAsync(searchUri, cancellationToken);
+        if (searchResponse.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
         searchResponse.EnsureSuccessStatusCode();
+        
         string searchContent = await searchResponse.Content.ReadAsStringAsync(cancellationToken);
 
         // if there is no edition match, then proper metadata cannot be created
@@ -45,14 +49,18 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
             return null;
         }
 
-        using var editionResponse = await _client.GetAsync(editionUri, cancellationToken);
+        using var editionResponse = await SendWithRetryAsync(editionUri, cancellationToken);
+        if (editionResponse.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
 
-        // ToDo: apply retry logic here
         editionResponse.EnsureSuccessStatusCode();
         
         string editionContent = await editionResponse.Content.ReadAsStringAsync(cancellationToken);
         
         var metaData = ExtractMetaData(editionContent, searchContent, book.BookId);
+        
         return metaData;
     }
 
@@ -222,5 +230,31 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
     private static TimeSpan GetRetryDelay(int retryAttempt)
     {
         return TimeSpan.FromTicks(_initialRetryDelay.Ticks * (long)Math.Pow(2, retryAttempt));
+    }
+
+    private TimeSpan? GetRetryAfter(HttpResponseMessage response)
+    {
+        var retryAfter = response.Headers.RetryAfter;
+        if (retryAfter is null)
+        {
+            return null;
+        }
+
+        if (retryAfter.Delta.HasValue)
+        {
+            return retryAfter.Delta.Value > TimeSpan.Zero
+                ? retryAfter.Delta.Value
+                : TimeSpan.Zero;
+        }
+
+        if (retryAfter.Date.HasValue)
+        {
+            var delay = retryAfter.Date.Value - _timeProvider.GetUtcNow();
+            return delay > TimeSpan.Zero
+                ? delay
+                : TimeSpan.Zero;
+        }
+
+        return null;
     }
 }
