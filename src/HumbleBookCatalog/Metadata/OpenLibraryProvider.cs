@@ -55,8 +55,7 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
             return null;
         }
 
-        editionResponse.EnsureSuccessStatusCode();
-        
+        editionResponse.EnsureSuccessStatusCode();        
         string editionContent = await editionResponse.Content.ReadAsStringAsync(cancellationToken);
         
         var metaData = ExtractMetaData(editionContent, searchContent, book.BookId);
@@ -96,6 +95,11 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
             return null;
         }
 
+        if (docs[0].ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
         if (!docs[0].TryGetProperty("editions", out var editionsElement) || editionsElement.ValueKind != JsonValueKind.Object)
         {
             return null;
@@ -131,31 +135,54 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
     {
         using var editionJson = JsonDocument.Parse(editionContent);
 
-        var title = editionJson.RootElement.GetProperty("title").GetString()!;
-        var pageCount = editionJson.RootElement.GetProperty("number_of_pages").GetInt32();
-        var publishedDate = editionJson.RootElement.GetProperty("publish_date").GetString() ?? string.Empty;
-        var isbn10 = editionJson.RootElement.GetProperty("isbn_10")[0].GetString() ?? string.Empty;
-        var isbn13 = editionJson.RootElement.GetProperty("isbn_13")[0].GetString() ?? string.Empty;
+        string title = string.Empty;
+        if (editionJson.RootElement.TryGetProperty("title", out var titleElement) && titleElement.ValueKind == JsonValueKind.String)
+        {
+            title = titleElement.GetString() ?? string.Empty;
+        }
 
-        using var searchJson = JsonDocument.Parse(searchContent);
+        int pageCount = -1;
+        if (editionJson.RootElement.TryGetProperty("number_of_pages", out var pageCountElement) && pageCountElement.ValueKind == JsonValueKind.Number)
+        {
+            pageCount = pageCountElement.GetInt32();
+        }
 
-        var docs = searchJson.RootElement.GetProperty("docs");
+        string? publishedDate = null;
+        if (editionJson.RootElement.TryGetProperty("publish_date", out var dateElement) && dateElement.ValueKind == JsonValueKind.String)
+        {
+            publishedDate = dateElement.GetString();
+        }
+
+        string? isbn10 = null;
+        if (editionJson.RootElement.TryGetProperty("isbn_10", out var isbnElement)
+            && isbnElement.ValueKind == JsonValueKind.Array
+            && isbnElement.GetArrayLength() > 0)
+        {
+            isbn10 = isbnElement[0].GetString();
+        }
+
+        string? isbn13 = null;
+        if (editionJson.RootElement.TryGetProperty("isbn_13", out isbnElement)
+            && isbnElement.ValueKind == JsonValueKind.Array
+            && isbnElement.GetArrayLength() > 0)
+        {
+            isbn13 = isbnElement[0].GetString();
+        }
 
         List<string> authors = [];
         string language = string.Empty;
+        using var searchJson = JsonDocument.Parse(searchContent);
 
-        foreach(var doc in docs.EnumerateArray())
+        if (searchJson.RootElement.TryGetProperty("docs", out var docs)
+            && docs.ValueKind == JsonValueKind.Array
+            && docs.GetArrayLength() != 0)
         {
-            if (doc.TryGetProperty("language", out var langElement) && langElement.ValueKind == JsonValueKind.Array)
-            {
-                language = langElement.EnumerateArray().FirstOrDefault(l => l.GetString() == "eng").GetString() ?? string.Empty;
-                authors.AddRange(
-                    doc.GetProperty("author_name")
-                    .EnumerateArray()
-                    .Select(x => x.GetString())
-                    .Where(x => !string.IsNullOrWhiteSpace(x))!
-                );
-            }
+            authors = docs.EnumerateArray()
+                .Where(x => x.GetProperty("title").GetString() == title)
+                .Where(x => x.TryGetProperty("author_name", out var auts) && auts.ValueKind == JsonValueKind.Array)
+                .SelectMany(x => x.GetProperty("author_name").EnumerateArray().Select(y => y.GetString()))
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .ToList()!;
         }
 
         return new BookMetadata
