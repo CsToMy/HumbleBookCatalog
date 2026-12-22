@@ -2,30 +2,31 @@
 
 HumbleBookCatalog is a C#/.NET project for building a structured catalog of e-books purchased through Humble Bundle.
 
-The project is being developed as a console application. Its intended workflow is to parse book information from saved Humble Bundle library HTML, enrich the extracted records with bibliographic metadata, and export the catalog.
+The planned workflow is to extract book information from saved Humble Bundle library HTML, enrich the records with metadata from external bibliographic APIs, and export the catalog.
 
-> **Project status:** Work in progress. The repository currently contains the initial application structure and core components; the complete end-to-end workflow and console interface are not implemented yet.
+> **Project status: In progress.** The project is under active development. Its core components are being built and tested, but the complete application workflow and console interface are not yet implemented.
 
 ## Current implementation
 
-The repository currently includes:
+The repository currently contains:
 
 - HTML parsing with [AngleSharp](https://anglesharp.github.io/).
-- Domain models for books, metadata, and catalog entries.
-- Metadata provider implementations for Google Books and Open Library.
-- CSV and JSON exporter classes and a shared exporter interface.
-- NUnit test project with tests for HTML parsing.
+- Domain models for books and metadata.
+- Metadata providers for Google Books and Open Library (still under development).
+- Export components for **CSV** and **JSON**.
+- An NUnit test project with automated tests for core components.
 
-The current `Program.cs` is still a minimal entry point. The components above should not be interpreted as a completed, user-ready workflow.
+These components are not yet integrated into a complete, user-ready application.
 
 ## Technology
 
 - C#
 - .NET 9
 - AngleSharp
-- `HttpClient`
-- `System.Text.Json`
+- HttpClient
+- System.Text.Json
 - NUnit
+- RichardSzalay.MockHttp
 
 ## Repository structure
 
@@ -55,20 +56,28 @@ Build the solution:
 dotnet build
 ```
 
-Run the tests:
+Run the automated tests:
 
 ```bash
 dotnet test
 ```
 
+## Roadmap
+
+The following items are planned as development progresses:
+
+- Complete and improve the metadata providers.
+- Add application configuration, including configurable API settings and provider options.
+- Integrate importing, metadata enrichment, and exporting into a complete application workflow.
+- Implement the console user interface.
+- Complete and integrate CSV and JSON catalog export.
+- Add CI/CD workflows for automated builds and tests.
+- Improve documentation and test coverage.
+
 ## Documentation
 
-The detailed product and technical requirements for the planned Minimum Viable Product are maintained separately:
+The [MVP Specification](docs/MVP-Specification.md) describes the planned product scope, requirements, and acceptance criteria. It represents the intended MVP and does not imply that all listed features are already implemented.
 
-- [MVP Specification](docs/MVP-Specification.md)
+---
 
-The specification describes the intended MVP. It is not a claim that every specified feature has already been implemented.
-
-## Development
-
-The project is under active development. Implementation details and supported behavior may change as the MVP takes shape.
+The project is under active development. Features, implementation details, and supported behavior may change as development continues.
