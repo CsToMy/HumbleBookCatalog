@@ -178,11 +178,16 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
             && docs.GetArrayLength() != 0)
         {
             authors = docs.EnumerateArray()
-                .Where(x => x.GetProperty("title").GetString() == title)
                 .Where(x => x.TryGetProperty("author_name", out var auts) && auts.ValueKind == JsonValueKind.Array)
                 .SelectMany(x => x.GetProperty("author_name").EnumerateArray().Select(y => y.GetString()))
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .ToList()!;
+            language = docs.EnumerateArray()
+                .Where(x => x.TryGetProperty("language", out var langElement) && langElement.ValueKind == JsonValueKind.Array && langElement.GetArrayLength() > 0)
+                .SelectMany(x => x.GetProperty("language").EnumerateArray().Select(y => y.GetString()))
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .FirstOrDefault(x => x == "eng")
+                ?? string.Empty;
         }
 
         return new BookMetadata
