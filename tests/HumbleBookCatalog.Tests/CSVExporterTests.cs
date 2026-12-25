@@ -137,6 +137,17 @@ internal sealed class CSVExporterTests
     }
 
     [Test]
+    public async Task ExportWritesEmptyFieldForNullPublisher()
+    {
+        CatalogEntry entry = CreateEntry(publisher: null);
+
+        string content = await ExportAndReadAsync([entry]);
+        string[] fields = GetLines(content)[1].Split(',');
+
+        Assert.That(fields[2], Is.Empty);
+    }
+
+    [Test]
     public async Task ExportLeavesNullMetadataFieldsAsEmptyFields()
     {
         CatalogEntry entry = CreateEntry(metadata: CreateMetadata(
@@ -200,6 +211,16 @@ internal sealed class CSVExporterTests
         string content = await ExportAndReadAsync([entry]);
 
         Assert.That(GetLines(content)[1], Does.Contain("Robert C. Martin; Michael Feathers; Kent Beck"));
+    }
+
+    [Test]
+    public async Task ExportQuotesAuthorsWhenAuthorsSeparatorMatchesCsvSeparator()
+    {
+        CatalogEntry entry = CreateEntry(metadata: CreateMetadata(authors: ["Author One", "Author Two"]));
+
+        string content = await ExportAndReadAsync([entry], ";");
+
+        Assert.That(GetLines(content)[1], Does.Contain("\"Author One; Author Two\""));
     }
 
     [Test]
@@ -295,6 +316,7 @@ internal sealed class CSVExporterTests
     [TestCase("ISBN13")]
     [TestCase("PublishedDate")]
     [TestCase("Description")]
+    [TestCase("Language")]
     public async Task ExportWritesEmptyFieldWhenOptionalMetadataPropertyIsNull(string propertyName)
     {
         BookMetadata metadata = CreateMetadata();
@@ -305,6 +327,7 @@ internal sealed class CSVExporterTests
             "ISBN13" => metadata with { ISBN13 = null },
             "PublishedDate" => metadata with { PublishedDate = null },
             "Description" => metadata with { Description = null },
+            "Language" => metadata with { Language = null! },
             _ => throw new ArgumentOutOfRangeException(nameof(propertyName))
         };
 
@@ -319,10 +342,33 @@ internal sealed class CSVExporterTests
             "ISBN13" => 5,
             "PublishedDate" => 8,
             "Description" => 9,
+            "Language" => 6,
             _ => throw new ArgumentOutOfRangeException(nameof(propertyName))
         };
 
         Assert.That(fields[fieldIndex], Is.Empty);
+    }
+
+    [Test]
+    public async Task ExportWritesEmptyMetadataStringsAsEmptyFields()
+    {
+        CatalogEntry entry = CreateEntry(metadata: CreateMetadata(
+            authors: [],
+            isbn10: string.Empty,
+            isbn13: string.Empty,
+            language: string.Empty,
+            publishedDate: string.Empty,
+            description: string.Empty));
+
+        string content = await ExportAndReadAsync([entry]);
+        string[] fields = GetLines(content)[1].Split(',');
+
+        Assert.That(fields[3], Is.Empty);
+        Assert.That(fields[4], Is.Empty);
+        Assert.That(fields[5], Is.Empty);
+        Assert.That(fields[6], Is.Empty);
+        Assert.That(fields[8], Is.Empty);
+        Assert.That(fields[9], Is.Empty);
     }
 
     [Test]
