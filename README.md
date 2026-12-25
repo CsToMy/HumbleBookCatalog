@@ -62,6 +62,27 @@ Run the automated tests:
 dotnet test
 ```
 
+## Continuous integration
+
+The repository uses **GitHub Actions** to automatically clean, restore, build, and test the solution with the **Release** configuration on **.NET 9**.
+
+The CI workflow (`.github/workflows/ci.yml`) runs:
+
+- On every push to any branch.
+- When a pull request targeting `master` is opened or updated (and for other pull request synchronization events).
+- When manually started using the **Run workflow** option in the GitHub Actions tab (`workflow_dispatch`).
+
+The workflow performs these steps:
+
+1. Checks out the repository.
+2. Sets up the .NET 9 SDK.
+3. Cleans the solution.
+4. Restores NuGet dependencies.
+5. Builds the solution in Release configuration using MSBuild graph build and parallel execution (`-graph -m`).
+6. Runs the automated tests without rebuilding or restoring.
+
+This is currently a **CI (Continuous Integration)** workflow. It validates changes automatically; it does not publish or deploy the application, so continuous delivery/deployment (CD) is not configured yet.
+
 ## Roadmap
 
 The following items are planned as development progresses:
@@ -71,7 +92,6 @@ The following items are planned as development progresses:
 - Integrate importing, metadata enrichment, and exporting into a complete application workflow.
 - Implement the console user interface.
 - Complete and integrate CSV and JSON catalog export.
-- Add CI/CD workflows for automated builds and tests.
 - Improve documentation and test coverage.
 
 ## Documentation
