@@ -9,19 +9,22 @@ using System.Threading.Tasks;
 
 namespace HumbleBookCatalog.Export;
 
-internal sealed class CSVExporter(string path, string separator) : ICatalogExporter
+internal sealed class CSVExporter : ICatalogExporter
 {
-    private readonly string _directoryPath = Path.GetDirectoryName(path)
-        ?? throw new ArgumentNullException("Cannot extract directory information. File path cannot be null.");
+    private readonly string _path;
+    private readonly string _sep;
 
-    private readonly string _fileName = Path.GetFileName(path)
-        ?? throw new ArgumentNullException("Cannot extract file name information. Path cannot be null.");
+    private const string AuthorsSeparator = "; ";
 
-    private readonly string _sep = !string.IsNullOrWhiteSpace(separator)
-        ? separator
-        : ";";
+    public CSVExporter(string path, string separator)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-    public const string AUTHORS_SEPARATOR = "; ";
+        _path = path;
+        _sep = !string.IsNullOrWhiteSpace(separator)
+            ? separator
+            : ";";
+    }
 
     public async Task Export(IReadOnlyList<CatalogEntry> catalogEntries, CancellationToken cancellationToken)
     {
@@ -36,13 +39,13 @@ internal sealed class CSVExporter(string path, string separator) : ICatalogExpor
             .Append(nameof(BookMetadata.PageCount)).Append(_sep)
             .Append(nameof(BookMetadata.PublishedDate)).Append(_sep)
             .AppendLine(nameof(BookMetadata.Description));
-            
+
         foreach (CatalogEntry entry in catalogEntries)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             string authors = entry.Metadata?.Authors is { } authorList
-                ? string.Join(AUTHORS_SEPARATOR, authorList)
+                ? string.Join(AuthorsSeparator, authorList)
                 : string.Empty;
 
             contentBuilder.Append(entry.Book.BookId).Append(_sep)
@@ -57,7 +60,7 @@ internal sealed class CSVExporter(string path, string separator) : ICatalogExpor
                 .AppendLine(EscapeCsvField(entry.Metadata?.Description));
         }
 
-        await File.WriteAllTextAsync(Path.Combine(_directoryPath, _fileName), contentBuilder.ToString(), cancellationToken);
+        await File.WriteAllTextAsync(_path, contentBuilder.ToString(), cancellationToken);
     }
 
     private string EscapeCsvField(string? value)
@@ -70,14 +73,14 @@ internal sealed class CSVExporter(string path, string separator) : ICatalogExpor
         bool requiresQuoting =
             value.Contains(_sep, StringComparison.Ordinal) ||
             value.Contains('"') ||
-            value.Contains('\r') ||
-            value.Contains('\n');
+            value.Contains('\\r') ||
+            value.Contains('\\n');
 
         if (!requiresQuoting)
         {
             return value;
         }
 
-        return $"\"{value.Replace("\"", "\"\"")}\"";
+        return $"\\\"{value.Replace("\\\"", "\\\"\\\"")}\\\"";
     }
 }
