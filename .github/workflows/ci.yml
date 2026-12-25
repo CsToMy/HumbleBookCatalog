@@ -33,7 +33,7 @@ jobs:
         run: dotnet restore HumbleBookCatalog.sln
 
       - name: Build solution
-        run: dotnet build HumbleBookCatalog.sln --configuration Release --no-restore
+        run: dotnet build HumbleBookCatalog.sln --configuration Release --no-restore -graph -m
 
       - name: Run tests
         run: dotnet test HumbleBookCatalog.sln --configuration Release --no-build --no-restore
