@@ -173,10 +173,10 @@ internal sealed class JSONExporterTests
         string content = await ExportAndReadAsync([entry]);
 
         using JsonDocument document = JsonDocument.Parse(content);
-        JsonElement entry = document.RootElement.GetProperty("catalog")[0];
+        JsonElement exportedEntry = document.RootElement.GetProperty("catalog")[0];
 
-        Assert.That(entry.GetProperty("book").GetProperty("title").GetString(), Is.EqualTo("Árvíztűrő tükörfúrógép – 東京"));
-        Assert.That(entry.GetProperty("metadata").GetProperty("description").GetString(), Is.EqualTo("Zażółć gęślą jaźń – Привет – こんにちは"));
+        Assert.That(exportedEntry.GetProperty("book").GetProperty("title").GetString(), Is.EqualTo("Árvíztűrő tükörfúrógép – 東京"));
+        Assert.That(exportedEntry.GetProperty("metadata").GetProperty("description").GetString(), Is.EqualTo("Zażółć gęślą jaźнь – Привет – こんにちは"));
     }
 
     [Test]
