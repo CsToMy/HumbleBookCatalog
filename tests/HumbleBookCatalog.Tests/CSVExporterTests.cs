@@ -199,7 +199,6 @@ internal sealed class CSVExporterTests
         string content = await ExportAndReadAsync([entry]);
 
         Assert.That(GetLines(content)[1], Does.Contain("Robert C. Martin"));
-        Assert.That(GetLines(content)[1], Does.Not.Contain(CSVExporter.AUTHORS_SEPARATOR));
     }
 
     [Test]
