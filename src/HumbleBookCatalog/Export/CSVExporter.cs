@@ -73,14 +73,14 @@ internal sealed class CSVExporter : ICatalogExporter
         bool requiresQuoting =
             value.Contains(_sep, StringComparison.Ordinal) ||
             value.Contains('"') ||
-            value.Contains('\\r') ||
-            value.Contains('\\n');
+            value.Contains('\r') ||
+            value.Contains('\n');
 
         if (!requiresQuoting)
         {
             return value;
         }
 
-        return $"\\\"{value.Replace("\\\"", "\\\"\\\"")}\\\"";
+        return $"\"{value.Replace("\"", "\"\"")}\"";
     }
 }
