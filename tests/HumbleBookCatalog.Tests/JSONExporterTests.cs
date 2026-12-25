@@ -172,8 +172,11 @@ internal sealed class JSONExporterTests
 
         string content = await ExportAndReadAsync([entry]);
 
-        Assert.That(content, Does.Contain("Árvíztűrő tükörfúrógép – 東京"));
-        Assert.That(content, Does.Contain("Zażółć gęślą jaźń – Привет – こんにちは"));
+        using JsonDocument document = JsonDocument.Parse(content);
+        JsonElement entry = document.RootElement.GetProperty("catalog")[0];
+
+        Assert.That(entry.GetProperty("book").GetProperty("title").GetString(), Is.EqualTo("Árvíztűrő tükörfúrógép – 東京"));
+        Assert.That(entry.GetProperty("metadata").GetProperty("description").GetString(), Is.EqualTo("Zażółć gęślą jaźń – Привет – こんにちは"));
     }
 
     [Test]
@@ -243,12 +246,17 @@ internal sealed class JSONExporterTests
         }
     }
 
-    [TestCase(null)]
+    [Test]
+    public void ConstructorThrowsWhenPathIsNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => new JSONExporter(null!));
+    }
+
     [TestCase("")]
     [TestCase(" ")]
-    public void ConstructorThrowsWhenPathIsNullOrWhiteSpace(string? path)
+    public void ConstructorThrowsWhenPathIsWhiteSpace(string path)
     {
-        Assert.Throws<ArgumentException>(() => new JSONExporter(path!));
+        Assert.Throws<ArgumentException>(() => new JSONExporter(path));
     }
 
     private static async Task<string> ExportAndReadAsync(IReadOnlyList<CatalogEntry> entries)
