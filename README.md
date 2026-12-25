@@ -82,6 +82,53 @@ CSV behavior:
 
 The CSV exporter currently builds the content in memory before writing it. Streaming output is not implemented.
 
+### JSON export
+
+The JSON exporter writes the catalog as a JSON object with a `catalog` array. Each array item contains the original `book` data and its optional `metadata` object.
+
+Example structure:
+
+```json
+{
+  "catalog": [
+    {
+      "book": {
+        "bookId": "00000000-0000-0000-0000-000000000000",
+        "title": "Clean Code",
+        "publisher": "Prentice Hall"
+      },
+      "metadata": {
+        "authors": [
+          "Robert C. Martin"
+        ],
+        "isbn10": "0132350882",
+        "isbn13": "9780132350884",
+        "publishedDate": "2008",
+        "description": "A description of the book.",
+        "pageCount": 464,
+        "title": "Clean Code",
+        "language": "en",
+        "bookId": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  ]
+}
+```
+
+JSON behavior:
+
+- The root object contains a `catalog` array, including when the catalog is empty.
+- Each entry preserves the `CatalogEntry` structure with separate `book` and `metadata` properties.
+- Property names use camel case.
+- Authors are represented as a JSON array.
+- ISBN identifiers are serialized as strings.
+- Unavailable optional values are represented as JSON `null`; properties are not omitted.
+- The output is indented for readability and written as UTF-8.
+- The exporter writes to the supplied file path. The destination directory must already exist. An existing file at that path is overwritten.
+- Export supports cancellation through a `CancellationToken`.
+
+The JSON exporter serializes the catalog in memory before writing the file. Streaming output is not implemented.
+
 ## Build and test
 
 Build the solution:
