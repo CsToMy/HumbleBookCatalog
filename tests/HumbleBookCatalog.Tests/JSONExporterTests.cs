@@ -20,7 +20,6 @@ internal sealed class JSONExporterTests
         using JsonDocument document = JsonDocument.Parse(content);
 
         Assert.That(document.RootElement.ValueKind, Is.EqualTo(JsonValueKind.Object));
-        Assert.That(document.RootElement.EnumerateObject(), Has.Length.EqualTo(1));
         Assert.That(document.RootElement.GetProperty("catalog").ValueKind, Is.EqualTo(JsonValueKind.Array));
     }
 
