@@ -48,6 +48,40 @@ HumbleBookCatalog/
 └── README.md
 ```
 
+## Export
+
+The project currently contains CSV and JSON exporter components. They are responsible for serializing collected catalog entries into their respective formats. Application-level orchestration and configuration are not yet integrated.
+
+### CSV export
+
+The CSV exporter writes one record per catalog entry. The output contains the following columns, in this order:
+
+| Column | Source |
+|---|---|
+| `BookId` | `Book.BookId` |
+| `Title` | `Book.Title` |
+| `Publisher` | `Book.Publisher` |
+| `Authors` | `BookMetadata.Authors` |
+| `ISBN10` | `BookMetadata.ISBN10` |
+| `ISBN13` | `BookMetadata.ISBN13` |
+| `Language` | `BookMetadata.Language` |
+| `PageCount` | `BookMetadata.PageCount` |
+| `PublishedDate` | `BookMetadata.PublishedDate` |
+| `Description` | `BookMetadata.Description` |
+
+CSV behavior:
+
+- The column separator is configurable. If the supplied separator is null, empty, or whitespace, the exporter uses a semicolon (`;`).
+- Multiple authors are joined with `; `, independently of the CSV column separator.
+- Fields containing the configured column separator, a double quote, or a line break are enclosed in double quotes.
+- Double quotes inside a quoted field are escaped by doubling them.
+- Null and empty string values are written as empty fields.
+- Page counts are formatted using invariant culture.
+- The exporter writes to the supplied file path. The destination directory must already exist. An existing file at that path is overwritten.
+- Export supports cancellation through a `CancellationToken`.
+
+The CSV exporter currently builds the content in memory before writing it. Streaming output is not implemented.
+
 ## Build and test
 
 Build the solution:
