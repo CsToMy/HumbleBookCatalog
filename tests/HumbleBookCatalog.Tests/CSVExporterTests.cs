@@ -3,7 +3,6 @@ using HumbleBookCatalog.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -163,7 +162,8 @@ internal sealed class CSVExporterTests
         string content = await ExportAndReadAsync([entry], "||");
 
         Assert.That(content, Does.Contain("\"C# || .NET\""));
-        Assert.That(GetLines(content)[1].Split("||"), Has.Length.EqualTo(10));
+        Assert.That(GetLines(content)[0].Split("||"), Has.Length.EqualTo(10));
+        Assert.That(GetLines(content)[1], Does.StartWith(entry.Book.BookId + "||\"C# || .NET\"||"));
     }
 
     [TestCase(null, ";")]
@@ -216,7 +216,7 @@ internal sealed class CSVExporterTests
     [Test]
     public async Task ExportWritesEmptyFieldForNullAuthorsList()
     {
-        CatalogEntry entry = CreateEntry(metadata: CreateMetadata(authors: null!));
+        CatalogEntry entry = CreateEntry(metadata: CreateMetadata() with { Authors = null! });
 
         string content = await ExportAndReadAsync([entry]);
         string[] fields = GetLines(content)[1].Split(',');
@@ -499,7 +499,7 @@ internal sealed class CSVExporterTests
         string? description = "Test description") =>
         new()
         {
-            Authors = authors ?? ["Test Author"],
+            Authors = authors is null ? ["Test Author"] : authors,
             ISBN10 = isbn10,
             ISBN13 = isbn13,
             Language = language,
