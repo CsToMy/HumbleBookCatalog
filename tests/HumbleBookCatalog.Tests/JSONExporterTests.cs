@@ -176,7 +176,7 @@ internal sealed class JSONExporterTests
         JsonElement exportedEntry = document.RootElement.GetProperty("catalog")[0];
 
         Assert.That(exportedEntry.GetProperty("book").GetProperty("title").GetString(), Is.EqualTo("Árvíztűrő tükörfúrógép – 東京"));
-        Assert.That(exportedEntry.GetProperty("metadata").GetProperty("description").GetString(), Is.EqualTo("Zażółć gęślą jaźнь – Привет – こんにちは"));
+        Assert.That(exportedEntry.GetProperty("metadata").GetProperty("description").GetString(), Is.EqualTo("Zażółć gęślą jaźń – Привет – こんにちは"));
     }
 
     [Test]
