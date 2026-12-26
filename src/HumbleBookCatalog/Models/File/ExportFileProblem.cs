@@ -4,7 +4,5 @@ internal enum ExportFileProblem
 {
     None,
     Existing,
-    NoPermissionToWrite,
-    CouldNotCreated,
     WrongNameCharacters,
 }

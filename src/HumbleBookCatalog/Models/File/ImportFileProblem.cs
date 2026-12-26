@@ -4,7 +4,6 @@ internal enum ImportFileProblem
 {
     None,
     NotExisting,
-    NoPermissionToRead,
     WrongNameCharacters,
     WrongExtension,
 }
