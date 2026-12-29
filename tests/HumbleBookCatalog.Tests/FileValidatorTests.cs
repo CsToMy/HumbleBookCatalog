@@ -83,4 +83,55 @@ internal sealed class FileValidatorTests
             Assert.Ignore("This test is Linux-specific.");
         }
     }
+
+    [Test]
+    public void TestEmptyExportFileName()
+    {
+        var result = FileValidator.ValidateExportFile(_testDirectory, string.Empty);
+        Assert.That(result, Is.EqualTo(ExportFileProblem.WrongNameCharacters));
+    }
+
+    [Test]
+    public void TestWhitespaceExportFileName()
+    {
+        var result = FileValidator.ValidateExportFile(_testDirectory, "   ");
+        Assert.That(result, Is.EqualTo(ExportFileProblem.WrongNameCharacters));
+    }
+
+    [TestCase(".")]
+    [TestCase("..")]
+    public void TestInvalidExportFileName(string fileName)
+    {
+        var result = FileValidator.ValidateExportFile(_testDirectory, fileName);
+        Assert.That(result, Is.EqualTo(ExportFileProblem.WrongNameCharacters));
+    }
+
+    [TestCase("file/name.txt")]
+    [TestCase("file\\name.txt")]
+    public void TestExportFileNameWithDirectorySeparator(string fileName)
+    {
+        var result = FileValidator.ValidateExportFile(_testDirectory, fileName);
+        Assert.That(result, Is.EqualTo(ExportFileProblem.WrongNameCharacters));
+    }
+
+    [Test]
+    public void TestExistingExportFile()
+    {
+        const string fileName = "existing.csv";
+        string filePath = Path.Combine(_testDirectory, fileName);
+
+        File.Create(filePath).Dispose();
+
+        var result = FileValidator.ValidateExportFile(_testDirectory, fileName);
+        Assert.That(result, Is.EqualTo(ExportFileProblem.Existing));
+    }
+
+    [Test]
+    public void TestValidExportFileName()
+    {
+        const string fileName = "export.csv";
+        var result = FileValidator.ValidateExportFile(_testDirectory, fileName);
+
+        Assert.That(result, Is.EqualTo(ExportFileProblem.None));
+    }
 }
