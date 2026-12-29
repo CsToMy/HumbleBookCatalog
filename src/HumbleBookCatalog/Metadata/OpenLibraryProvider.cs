@@ -65,7 +65,256 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
 
     public async Task<IReadOnlyList<BookMetadata>> GetBooksMetadataInBatchAsync(IReadOnlyList<Book> books, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(books);
+
+        if (books.Count == 0)
+        {
+            return Array.Empty<BookMetadata>();
+        }
+
+        var metadataByBookId = new Dictionary<Guid, BookMetadata>();
+
+        for (int i = 0; i < books.Count; i += 50)
+        {
+            var batch = books.Skip(i).Take(50).ToList();
+            var searchUri = CreateBatchSearchUri(batch);
+
+            using var searchResponse = await _client.GetAsync(searchUri, cancellationToken);
+            var searchContent = await searchResponse.Content.ReadAsStringAsync(cancellationToken);
+            using var searchDocument = JsonDocument.Parse(searchContent);
+
+            if (!searchDocument.RootElement.TryGetProperty("docs", out var docs)
+                || docs.ValueKind != JsonValueKind.Array
+                || docs.GetArrayLength() == 0)
+            {
+                continue;
+            }
+
+            var matches = FindEditionMatches(batch, docs);
+            if (matches.Count == 0)
+            {
+                continue;
+            }
+
+            var editionKeys = matches.Values
+                .Select(match => $"OLID:{match.EditionKey[(match.EditionKey.LastIndexOf('/') + 1)..]}")
+                .ToList();
+
+            var editionsUri = CreateBooksApiUri(editionKeys);
+            using var editionsResponse = await _client.GetAsync(editionsUri, cancellationToken);
+            var editionsContent = await editionsResponse.Content.ReadAsStringAsync(cancellationToken);
+            using var editionsDocument = JsonDocument.Parse(editionsContent);
+
+            foreach (var match in matches.Values)
+            {
+                var bibKey = $"OLID:{match.EditionKey[(match.EditionKey.LastIndexOf('/') + 1)..]}";
+                if (!editionsDocument.RootElement.TryGetProperty(bibKey, out var editionData)
+                    || editionData.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                metadataByBookId[match.Book.BookId] = ExtractBatchMetadata(
+                    editionData,
+                    match.SearchDocument,
+                    match.Book.BookId);
+            }
+        }
+
+        return books
+            .Where(book => metadataByBookId.ContainsKey(book.BookId))
+            .Select(book => metadataByBookId[book.BookId])
+            .ToList()
+            .AsReadOnly();
+    }
+
+    private sealed record EditionMatch(Book Book, string EditionKey, JsonElement SearchDocument);
+
+    private static Uri CreateBatchSearchUri(IReadOnlyList<Book> books)
+    {
+        var clauses = books.Select(book =>
+        {
+            var title = $"title:\\"{EscapeSolrPhrase(book.Title)}\\"";
+            return string.IsNullOrWhiteSpace(book.Publisher)
+                ? title
+                : $"({title} AND publisher:\\"{EscapeSolrPhrase(book.Publisher)}\\")";
+        });
+
+        var query = string.Join(" OR ", clauses);
+        var fields = "key,title,author_name,language,editions,editions.key,editions.publisher";
+
+        return new UriBuilder("https", "openlibrary.org")
+        {
+            Path = "search.json",
+            Query = $"q={Uri.EscapeDataString(query)}&fields={fields}&limit=250"
+        }.Uri;
+    }
+
+    private static string EscapeSolrPhrase(string value)
+    {
+        return value.Replace("\\\\", "\\\\\\\\").Replace("\\\"", "\\\\\"");
+    }
+
+    private static Uri CreateBooksApiUri(IReadOnlyList<string> bibKeys)
+    {
+        var query = $"bibkeys={Uri.EscapeDataString(string.Join(",", bibKeys))}&jscmd=data";
+
+        return new UriBuilder("https", "openlibrary.org")
+        {
+            Path = "api/books.json",
+            Query = query
+        }.Uri;
+    }
+
+    private static Dictionary<Guid, EditionMatch> FindEditionMatches(
+        IReadOnlyList<Book> books,
+        JsonElement docs)
+    {
+        var matches = new Dictionary<Guid, EditionMatch>();
+
+        foreach (var book in books)
+        {
+            foreach (var searchDocument in docs.EnumerateArray())
+            {
+                if (searchDocument.ValueKind != JsonValueKind.Object
+                    || !searchDocument.TryGetProperty("title", out var titleElement)
+                    || titleElement.ValueKind != JsonValueKind.String
+                    || !string.Equals(titleElement.GetString(), book.Title, StringComparison.OrdinalIgnoreCase)
+                    || !searchDocument.TryGetProperty("editions", out var editionsElement)
+                    || editionsElement.ValueKind != JsonValueKind.Object
+                    || !editionsElement.TryGetProperty("docs", out var editionDocs)
+                    || editionDocs.ValueKind != JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                foreach (var edition in editionDocs.EnumerateArray())
+                {
+                    if (edition.ValueKind != JsonValueKind.Object
+                        || !edition.TryGetProperty("key", out var keyElement)
+                        || keyElement.ValueKind != JsonValueKind.String)
+                    {
+                        continue;
+                    }
+
+                    var key = keyElement.GetString();
+                    if (string.IsNullOrWhiteSpace(key) || !EditionKeyRegex().IsMatch(key))
+                    {
+                        continue;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(book.Publisher))
+                    {
+                        if (!edition.TryGetProperty("publisher", out var publisherElement)
+                            || publisherElement.ValueKind != JsonValueKind.Array
+                            || !publisherElement.EnumerateArray().Any(publisher =>
+                                publisher.ValueKind == JsonValueKind.String
+                                && string.Equals(publisher.GetString(), book.Publisher, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            continue;
+                        }
+                    }
+
+                    matches[book.BookId] = new EditionMatch(book, key, searchDocument.Clone());
+                    break;
+                }
+
+                if (matches.ContainsKey(book.BookId))
+                {
+                    break;
+                }
+            }
+        }
+
+        return matches;
+    }
+
+    private static BookMetadata ExtractBatchMetadata(JsonElement editionData, JsonElement searchDocument, Guid bookId)
+    {
+        var title = editionData.TryGetProperty("title", out var titleElement)
+            && titleElement.ValueKind == JsonValueKind.String
+                ? titleElement.GetString() ?? string.Empty
+                : string.Empty;
+
+        var pageCount = editionData.TryGetProperty("number_of_pages", out var pageCountElement)
+            && pageCountElement.ValueKind == JsonValueKind.Number
+                ? pageCountElement.GetInt32()
+                : -1;
+
+        var publishedDate = editionData.TryGetProperty("publish_date", out var dateElement)
+            && dateElement.ValueKind == JsonValueKind.String
+                ? dateElement.GetString()
+                : null;
+
+        string? isbn10 = GetFirstIdentifier(editionData, "isbn_10");
+        string? isbn13 = GetFirstIdentifier(editionData, "isbn_13");
+
+        var authors = new List<string>();
+        if (editionData.TryGetProperty("authors", out var authorElements)
+            && authorElements.ValueKind == JsonValueKind.Array)
+        {
+            authors = authorElements.EnumerateArray()
+                .Where(author => author.ValueKind == JsonValueKind.Object
+                    && author.TryGetProperty("name", out var name)
+                    && name.ValueKind == JsonValueKind.String)
+                .Select(author => author.GetProperty("name").GetString())
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToList()!;
+        }
+
+        if (authors.Count == 0
+            && searchDocument.TryGetProperty("author_name", out var searchAuthors)
+            && searchAuthors.ValueKind == JsonValueKind.Array)
+        {
+            authors = searchAuthors.EnumerateArray()
+                .Where(author => author.ValueKind == JsonValueKind.String)
+                .Select(author => author.GetString())
+                .Where(author => !string.IsNullOrWhiteSpace(author))
+                .ToList()!;
+        }
+
+        var language = string.Empty;
+        if (editionData.TryGetProperty("languages", out var languages)
+            && languages.ValueKind == JsonValueKind.Array)
+        {
+            language = languages.EnumerateArray()
+                .Where(item => item.ValueKind == JsonValueKind.Object
+                    && item.TryGetProperty("key", out var key)
+                    && key.ValueKind == JsonValueKind.String)
+                .Select(item => item.GetProperty("key").GetString())
+                .Where(key => !string.IsNullOrWhiteSpace(key))
+                .Select(key => key![(key!.LastIndexOf('/') + 1)..])
+                .FirstOrDefault(key => key == "eng")
+                ?? string.Empty;
+        }
+
+        return new BookMetadata
+        {
+            BookId = bookId,
+            Authors = authors,
+            ISBN10 = isbn10,
+            ISBN13 = isbn13,
+            PublishedDate = publishedDate,
+            Language = language,
+            PageCount = pageCount,
+            Title = title,
+            Description = string.Empty,
+        };
+    }
+
+    private static string? GetFirstIdentifier(JsonElement editionData, string identifierName)
+    {
+        if (!editionData.TryGetProperty("identifiers", out var identifiers)
+            || identifiers.ValueKind != JsonValueKind.Object
+            || !identifiers.TryGetProperty(identifierName, out var values)
+            || values.ValueKind != JsonValueKind.Array
+            || values.GetArrayLength() == 0
+            || values[0].ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        return values[0].GetString();
     }
 
     private static Uri CreateSearchUri(Book book)
