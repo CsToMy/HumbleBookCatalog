@@ -134,4 +134,73 @@ internal sealed class FileValidatorTests
 
         Assert.That(result, Is.EqualTo(ExportFileProblem.None));
     }
+
+    [Test]
+    public void TestEmptyImportFileName()
+    {
+        var result = FileValidator.ValidateImportFile(_testDirectory, string.Empty);
+        Assert.That(result, Is.EqualTo(ImportFileProblem.WrongNameCharacters));
+    }
+
+    [Test]
+    public void TestWhitespaceImportFileName()
+    {
+        var result = FileValidator.ValidateImportFile(_testDirectory, "   ");
+        Assert.That(result, Is.EqualTo(ImportFileProblem.WrongNameCharacters));
+    }
+
+    [TestCase(".")]
+    [TestCase("..")]
+    public void TestInvalidImportFileName(string fileName)
+    {
+        var result = FileValidator.ValidateImportFile(_testDirectory, fileName);
+        Assert.That(result, Is.EqualTo(ImportFileProblem.WrongNameCharacters));
+    }
+
+    [TestCase("file/name.html")]
+    [TestCase("file\\name.html")]
+    public void TestImportFileNameWithDirectorySeparator(string fileName)
+    {
+        var result = FileValidator.ValidateImportFile(_testDirectory, fileName);
+        Assert.That(result, Is.EqualTo(ImportFileProblem.WrongNameCharacters));
+    }
+
+    [Test]
+    public void TestNotExistingImportFile()
+    {
+        var result = FileValidator.ValidateImportFile(_testDirectory, "missing.html");
+        Assert.That(result, Is.EqualTo(ImportFileProblem.NotExisting));
+    }
+
+    [Test]
+    public void TestNotExistingImportFileWithWrongExtension()
+    {
+        var result = FileValidator.ValidateImportFile(_testDirectory, "missing.txt");
+        Assert.That(result, Is.EqualTo(ImportFileProblem.NotExisting));
+    }
+
+    [Test]
+    public void TestExistingImportFileWithWrongExtension()
+    {
+        const string fileName = "document.txt";
+        string filePath = Path.Combine(_testDirectory, fileName);
+
+        File.Create(filePath).Dispose();
+
+        var result = FileValidator.ValidateImportFile(_testDirectory, fileName);
+        Assert.That(result, Is.EqualTo(ImportFileProblem.WrongExtension));
+    }
+
+    [TestCase("document.html")]
+    [TestCase("document.HTML")]
+    [TestCase("document.Html")]
+    public void TestExistingImportFileWithValidExtension(string fileName)
+    {
+        string filePath = Path.Combine(_testDirectory, fileName);
+
+        File.Create(filePath).Dispose();
+
+        var result = FileValidator.ValidateImportFile(_testDirectory, fileName);
+        Assert.That(result, Is.EqualTo(ImportFileProblem.None));
+    }
 }
