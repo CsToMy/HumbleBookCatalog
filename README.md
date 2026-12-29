@@ -18,6 +18,16 @@ The repository currently contains:
 
 These components are not yet integrated into a complete, user-ready application.
 
+## File validation
+
+The file validation component checks the configured import and export directories and validates the selected file names before the corresponding workflow proceeds.
+
+- **Directory validation:** Checks whether a directory exists and can be used for writing. It creates a temporary test file, writes a byte to it, and removes it when the stream is closed. Access-denied, missing-directory, and I/O errors are mapped to the corresponding `DirectoryProblem` values.
+- **Export file validation:** Rejects empty or invalid file names and directory separators, and checks whether a file with the requested name already exists. It does not create the export file.
+- **Import file validation:** Rejects empty or invalid file names and directory separators, checks whether the file exists, and accepts the `.html` extension case-insensitively.
+
+Directory validation is performed separately from file-name validation. Import-file validation does not test whether the file can actually be opened for reading; the file operation must still handle access and I/O errors when it is performed.
+
 ## Technology
 
 - C#
