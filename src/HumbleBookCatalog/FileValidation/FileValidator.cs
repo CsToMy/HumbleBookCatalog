@@ -97,7 +97,7 @@ internal static class FileValidator
     /// the file name is valid, and the file has the expected extension;
     /// otherwise, the corresponding import file problem.
     /// </returns>
-    public static ImportFileProblem ValidateInportFile(string directoryPath, string fileName)
+    public static ImportFileProblem ValidateImportFile(string directoryPath, string fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName) ||
             fileName is "." or ".." ||
