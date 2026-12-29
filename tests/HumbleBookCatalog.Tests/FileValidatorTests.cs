@@ -1,0 +1,86 @@
+﻿using HumbleBookCatalog.FileValidation;
+using HumbleBookCatalog.Models.File;
+using System;
+using System.IO;
+
+namespace HumbleBookCatalog.Tests;
+
+[TestFixture]
+internal sealed class FileValidatorTests
+{
+    private string _testDirectory;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _testDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "TestDir_" + Guid.NewGuid().ToString());
+
+        Directory.CreateDirectory(_testDirectory);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            File.SetUnixFileMode(
+                _testDirectory,
+                UnixFileMode.UserRead |
+                UnixFileMode.UserWrite |
+                UnixFileMode.UserExecute);
+        }
+
+        if (Directory.Exists(_testDirectory))
+        {
+            Directory.Delete(_testDirectory, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestEmptyDirectoryPath()
+    {
+        var result = FileValidator.ValidateDirectory(string.Empty);
+        Assert.That(result, Is.EqualTo(DirectoryProblem.NotExisting));
+    }
+
+    [Test]
+    public void TestNullDirectoryPath()
+    {
+        var result = FileValidator.ValidateDirectory(null!);
+        Assert.That(result, Is.EqualTo(DirectoryProblem.NotExisting));
+    }
+
+    [Test]
+    public void TestNotExistingDirectoryPath()
+    {
+        var result = FileValidator.ValidateDirectory(Path.Combine(_testDirectory, "DOES_NOT_EXISTS"));
+        Assert.That(result, Is.EqualTo(DirectoryProblem.NotExisting));
+    }
+
+    [Test]
+    public void TestExistingDirectory()
+    {
+        var result = FileValidator.ValidateDirectory(_testDirectory);
+        Assert.That(result, Is.EqualTo(DirectoryProblem.None));
+    }
+
+    [Test]
+    public void TestDirectoryWithoutWritePermission()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            File.SetUnixFileMode(
+                _testDirectory,
+                UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            
+            var result = FileValidator.ValidateDirectory(_testDirectory);
+            Assert.That(result, Is.EqualTo(DirectoryProblem.NoPermissionToUse));
+        }
+        else
+        {
+            Assert.Ignore("This test is Linux-specific.");
+        }
+    }
+}
