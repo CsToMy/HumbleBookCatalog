@@ -1,5 +1,6 @@
 using HumbleBookCatalog.Models;
 using HumbleBookCatalog.Tests.Mocks;
+using RichardSzalay.MockHttp;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
