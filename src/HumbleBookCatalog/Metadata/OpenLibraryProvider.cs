@@ -134,10 +134,10 @@ internal sealed partial class OpenLibraryProvider(HttpClient client,
     {
         var clauses = books.Select(book =>
         {
-            var title = $"title:\\"{EscapeSolrPhrase(book.Title)}\\"";
+            var title = $"title:\"{EscapeSolrPhrase(book.Title)}\"";
             return string.IsNullOrWhiteSpace(book.Publisher)
                 ? title
-                : $"({title} AND publisher:\\"{EscapeSolrPhrase(book.Publisher)}\\")";
+                : $"({title} AND publisher:\"{EscapeSolrPhrase(book.Publisher)}\")";
         });
 
         var query = string.Join(" OR ", clauses);
